@@ -29,9 +29,9 @@ func argonautDeepUnbox(v interface{}) interface{} {
 			return ""
 		case gopurs_runtime.TypeBool:
 			return val.IntVal != 0
-		case gopurs_runtime.TypeArray:
+		case gopurs_runtime.TypeArray, gopurs_runtime.TypeIntArray:
 			if val.UnsafePtr != nil {
-				arr := *(*[]gopurs_runtime.Value)(val.UnsafePtr)
+				arr := gopurs_runtime.ArrayValues(val)
 				res := make([]interface{}, len(arr))
 				for i, x := range arr {
 					res[i] = argonautDeepUnbox(x)
@@ -280,7 +280,7 @@ func CaseJsonImpl(onNull, onBool, onNum, onStr, onArr, onObj, j gopurs_runtime.V
 		return gopurs_runtime.Apply(onNum, j)
 	case gopurs_runtime.TypeString:
 		return gopurs_runtime.Apply(onStr, j)
-	case gopurs_runtime.TypeArray:
+	case gopurs_runtime.TypeArray, gopurs_runtime.TypeIntArray:
 		return gopurs_runtime.Apply(onArr, j)
 	case 0:
 		return gopurs_runtime.Apply(onNull, gopurs_runtime.Value{})
@@ -316,7 +316,7 @@ func argoJsonIsNull(j gopurs_runtime.Value) bool {
 
 func argoJsonIsScalarOrNull(j gopurs_runtime.Value) bool {
 	switch j.Type {
-	case gopurs_runtime.TypeBool, gopurs_runtime.TypeInt, gopurs_runtime.TypeFloat, gopurs_runtime.TypeString, gopurs_runtime.TypeArray:
+	case gopurs_runtime.TypeBool, gopurs_runtime.TypeInt, gopurs_runtime.TypeFloat, gopurs_runtime.TypeString, gopurs_runtime.TypeArray, gopurs_runtime.TypeIntArray:
 		return true
 	case 0:
 		return true
@@ -358,7 +358,7 @@ func _CaseJsonString(d, f, j gopurs_runtime.Value) gopurs_runtime.Value {
 }
 
 func _CaseJsonArray(d, f, j gopurs_runtime.Value) gopurs_runtime.Value {
-	if j.Type == gopurs_runtime.TypeArray {
+	if j.Type == gopurs_runtime.TypeArray || j.Type == gopurs_runtime.TypeIntArray {
 		return gopurs_runtime.Apply(f, j)
 	}
 	return d
