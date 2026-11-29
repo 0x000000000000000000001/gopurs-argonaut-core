@@ -39,9 +39,16 @@ func argonautDeepUnbox(v interface{}) interface{} {
 				return res
 			}
 			return []interface{}{}
-		case gopurs_runtime.TypeRecord, gopurs_runtime.TypeRecord0, gopurs_runtime.TypeRecord1, gopurs_runtime.TypeRecord2, gopurs_runtime.TypeRecord3, gopurs_runtime.TypeRecord4, gopurs_runtime.TypeRecord5:
+		case gopurs_runtime.TypeObject, gopurs_runtime.TypeObjectTable:
+			m := gopurs_runtime.AsObjectMap(val)
+			res := make(map[string]interface{}, len(m))
+			for k, x := range m {
+				res[k] = argonautDeepUnbox(x)
+			}
+			return res
+		case gopurs_runtime.TypeRecord, gopurs_runtime.TypeRecord0, gopurs_runtime.TypeRecord1, gopurs_runtime.TypeRecord2, gopurs_runtime.TypeRecord3, gopurs_runtime.TypeRecord4, gopurs_runtime.TypeRecord5, gopurs_runtime.TypeRecordData:
 			rec := gopurs_runtime.RecordToMap(val)
-			res := make(map[string]interface{})
+			res := make(map[string]interface{}, len(rec))
 			for k, x := range rec {
 				res[k] = argonautDeepUnbox(x)
 			}
@@ -62,6 +69,13 @@ func argonautDeepUnbox(v interface{}) interface{} {
 		res := make([]interface{}, len(valSlice))
 		for i, x := range valSlice {
 			res[i] = argonautDeepUnbox(x)
+		}
+		return res
+	}
+	if mapVal, ok := v.(map[string]gopurs_runtime.Value); ok {
+		res := make(map[string]interface{}, len(mapVal))
+		for k, x := range mapVal {
+			res[k] = argonautDeepUnbox(x)
 		}
 		return res
 	}
