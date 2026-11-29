@@ -29,7 +29,7 @@ func argonautDeepUnbox(v interface{}) interface{} {
 			return ""
 		case gopurs_runtime.TypeBool:
 			return val.IntVal != 0
-		case gopurs_runtime.TypeArray, gopurs_runtime.TypeIntArray:
+		case gopurs_runtime.TypeArray, gopurs_runtime.TypeIntArray, gopurs_runtime.TypeInt32Array, gopurs_runtime.TypeStringArray, gopurs_runtime.TypeFloatArray:
 			if val.UnsafePtr != nil {
 				arr := gopurs_runtime.ArrayValues(val)
 				res := make([]interface{}, len(arr))
@@ -280,7 +280,7 @@ func CaseJsonImpl(onNull, onBool, onNum, onStr, onArr, onObj, j gopurs_runtime.V
 		return gopurs_runtime.Apply(onNum, j)
 	case gopurs_runtime.TypeString:
 		return gopurs_runtime.Apply(onStr, j)
-	case gopurs_runtime.TypeArray, gopurs_runtime.TypeIntArray:
+	case gopurs_runtime.TypeArray, gopurs_runtime.TypeIntArray, gopurs_runtime.TypeInt32Array, gopurs_runtime.TypeStringArray, gopurs_runtime.TypeFloatArray:
 		return gopurs_runtime.Apply(onArr, j)
 	case 0:
 		return gopurs_runtime.Apply(onNull, gopurs_runtime.Value{})
@@ -316,7 +316,7 @@ func argoJsonIsNull(j gopurs_runtime.Value) bool {
 
 func argoJsonIsScalarOrNull(j gopurs_runtime.Value) bool {
 	switch j.Type {
-	case gopurs_runtime.TypeBool, gopurs_runtime.TypeInt, gopurs_runtime.TypeFloat, gopurs_runtime.TypeString, gopurs_runtime.TypeArray, gopurs_runtime.TypeIntArray:
+	case gopurs_runtime.TypeBool, gopurs_runtime.TypeInt, gopurs_runtime.TypeFloat, gopurs_runtime.TypeString, gopurs_runtime.TypeArray, gopurs_runtime.TypeIntArray, gopurs_runtime.TypeInt32Array, gopurs_runtime.TypeStringArray, gopurs_runtime.TypeFloatArray:
 		return true
 	case 0:
 		return true
@@ -358,7 +358,7 @@ func _CaseJsonString(d, f, j gopurs_runtime.Value) gopurs_runtime.Value {
 }
 
 func _CaseJsonArray(d, f, j gopurs_runtime.Value) gopurs_runtime.Value {
-	if j.Type == gopurs_runtime.TypeArray || j.Type == gopurs_runtime.TypeIntArray {
+	if j.Type == gopurs_runtime.TypeArray || j.Type == gopurs_runtime.TypeIntArray || j.Type == gopurs_runtime.TypeInt32Array || j.Type == gopurs_runtime.TypeStringArray || j.Type == gopurs_runtime.TypeFloatArray {
 		return gopurs_runtime.Apply(f, j)
 	}
 	return d
