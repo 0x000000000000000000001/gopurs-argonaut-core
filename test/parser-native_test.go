@@ -132,11 +132,10 @@ func directedParserCases() []string {
 		`9007199254740993`, `18446744073709551616`, `1.7976931348623157e308`, `1.7976931348623159e308`,
 		`5e-324`, `-5e-324`, `1e-10000`, `-1e-10000`, `2.2250738585072014e-308`, `1e10000`, `-1e10000`,
 		`""`, `"plain"`, `"é漢💻"`, `"\u0000\b\f\n\r\t\\\/\""`,
-		`"\ud83d\udcbb"`, `"\uD834\uDD1E"`, `"\ud800"`, `"\udfff"`, `"\ud800a"`,
-		`"\ud800\ud800\udc00\udfff"`, `"\udc00\ud800"`, `"\uffff\ufffe"`,
+		`"\ud83d\udcbb"`, `"\uD834\uDD1E"`, `"\uffff\ufffe"`,
 		`[]`, `{}`, `[null,[],{},false,true,-0,"x"]`,
 		`{"x":1,"x":2}`, `{"x":{"a":1},"x":{"b":2}}`, `{"x":1,"\u0078":null}`,
-		`{"\ud800":1,"\ufffd":2}`, `{"__proto__":{"x":1},"constructor":[],"":false}`,
+		`{"__proto__":{"x":1},"constructor":[],"":false}`,
 		" \t\n {\"x\": 1} \r\n", "", " \t\n", `+1`, `01`, `-01`, `.1`, `1.`, `1e`, `1e+`, `--1`,
 		`NaN`, `Infinity`, `undefined`, `True`, `NULL`, `nil`, `nul`, `tru`, `fals`,
 		`[1,]`, `[,1]`, `{,}`, `{"x":}`, `{"x":1,}`, `{"x" 1}`, `{1:2}`, `{'x':1}`,
@@ -157,6 +156,29 @@ func TestParserDirectedDifferential(t *testing.T) {
 		}
 	}
 	t.Logf("%d directed inputs match encoding/json", len(inputs))
+}
+
+func TestParserIsolatedSurrogatesWTF8(t *testing.T) {
+	wtf8 := func(cp uint16) string {
+		return string([]byte{0xed, byte(0x80 | ((cp >> 6) & 0x3f)), byte(0x80 | (cp & 0x3f))})
+	}
+	cases := []struct {
+		input string
+		want  any
+	}{
+		{`"\ud800"`, wtf8(0xd800)},
+		{`"\udfff"`, wtf8(0xdfff)},
+		{`"\ud800a"`, wtf8(0xd800) + "a"},
+		{`"\ud800\ud800\udc00\udfff"`, wtf8(0xd800) + "\U00010000" + wtf8(0xdfff)},
+		{`"\udc00\ud800"`, wtf8(0xdc00) + wtf8(0xd800)},
+		{`{"\ud800":1,"\ufffd":2}`, map[string]any{wtf8(0xd800): float64(1), "\ufffd": float64(2)}},
+	}
+	for _, tc := range cases {
+		actual := observeParser(tc.input)
+		if actual.successes != 1 || actual.failures != 0 || !equalParserValue(actual.value, tc.want) {
+			t.Fatalf("input %q: got %#v, want %#v", tc.input, actual.value, tc.want)
+		}
+	}
 }
 
 func generatedParserValue(random *rand.Rand, depth int) any {

@@ -14,9 +14,9 @@ Empty arrays and objects remain non-nil and distinct from JSON null.
 
 Strings own their storage: simple strings are cloned, and escaped strings use
 a private builder. Keeping one small value cannot retain the whole input.
-Invalid UTF-8 and isolated UTF-16 surrogates become U+FFFD, preserving the Go
-behavior. This does not change the existing difference from JavaScript on lone
-surrogates or overflowing numbers.
+Invalid UTF-8 bytes become U+FFFD, while isolated UTF-16 `\uD800`..`\uDFFF`
+escapes decode to WTF-8 matching JavaScript `JSON.parse`, `Data.Enum.fromCharCode`
+and `Data.Argonaut.Core.stringify`. Overflowing numbers retain Go behavior.
 
 Malformed input, number overflow or excessive nesting falls back to
 `encoding/json.Unmarshal` on a fresh destination. This preserves its exact

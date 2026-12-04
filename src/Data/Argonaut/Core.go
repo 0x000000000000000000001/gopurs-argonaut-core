@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"sort"
+	"strconv"
+	"strings"
+	"unicode/utf8"
 	"gopurs/output/gopurs_runtime"
 )
 
@@ -118,9 +121,153 @@ func FromObject(o any) any {
 
 var JsonNull any = nil
 
+const argonautHexDigits = "0123456789abcdef"
+
+func argonautWriteJSONString(buf *bytes.Buffer, s string) {
+	buf.WriteByte('"')
+	for i := 0; i < len(s); {
+		c := s[i]
+		if c < utf8.RuneSelf {
+			switch c {
+			case '"':
+				buf.WriteString(`\"`)
+			case '\\':
+				buf.WriteString(`\\`)
+			case '\b':
+				buf.WriteString(`\b`)
+			case '\f':
+				buf.WriteString(`\f`)
+			case '\n':
+				buf.WriteString(`\n`)
+			case '\r':
+				buf.WriteString(`\r`)
+			case '\t':
+				buf.WriteString(`\t`)
+			default:
+				if c < 0x20 {
+					buf.WriteString(`\u00`)
+					buf.WriteByte(argonautHexDigits[c>>4])
+					buf.WriteByte(argonautHexDigits[c&0x0f])
+				} else {
+					buf.WriteByte(c)
+				}
+			}
+			i++
+			continue
+		}
+		// Escape WTF-8 lone UTF-16 surrogates (0xD800..0xDFFF) as \udxxx (ES2019 JSON.stringify).
+		if c == 0xed && i+2 < len(s) && s[i+1] >= 0xa0 && s[i+1] <= 0xbf && s[i+2]&0xc0 == 0x80 {
+			cp := uint16(c&0x0f)<<12 | uint16(s[i+1]&0x3f)<<6 | uint16(s[i+2]&0x3f)
+			buf.WriteString(`\u`)
+			buf.WriteByte(argonautHexDigits[(cp>>12)&0x0f])
+			buf.WriteByte(argonautHexDigits[(cp>>8)&0x0f])
+			buf.WriteByte(argonautHexDigits[(cp>>4)&0x0f])
+			buf.WriteByte(argonautHexDigits[cp&0x0f])
+			i += 3
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if r == utf8.RuneError && size == 1 {
+			buf.WriteString(`\ufffd`)
+			i++
+			continue
+		}
+		buf.WriteString(s[i : i+size])
+		i += size
+	}
+	buf.WriteByte('"')
+}
+
+func argonautWriteJSON(buf *bytes.Buffer, v any, indent string, depth int) {
+	switch x := v.(type) {
+	case nil:
+		buf.WriteString("null")
+	case bool:
+		if x {
+			buf.WriteString("true")
+		} else {
+			buf.WriteString("false")
+		}
+	case int64:
+		buf.WriteString(strconv.FormatInt(x, 10))
+	case int:
+		buf.WriteString(strconv.Itoa(x))
+	case float64:
+		b, err := json.Marshal(x)
+		if err != nil {
+			buf.WriteString("null")
+		} else {
+			buf.Write(b)
+		}
+	case string:
+		argonautWriteJSONString(buf, x)
+	case []any:
+		if len(x) == 0 {
+			buf.WriteString("[]")
+			return
+		}
+		buf.WriteByte('[')
+		for i, item := range x {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			if indent != "" {
+				buf.WriteByte('\n')
+				buf.WriteString(strings.Repeat(indent, depth+1))
+			}
+			argonautWriteJSON(buf, item, indent, depth+1)
+		}
+		if indent != "" {
+			buf.WriteByte('\n')
+			buf.WriteString(strings.Repeat(indent, depth))
+		}
+		buf.WriteByte(']')
+	case map[string]any:
+		if len(x) == 0 {
+			buf.WriteString("{}")
+			return
+		}
+		keys := make([]string, 0, len(x))
+		for k := range x {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		buf.WriteByte('{')
+		for i, k := range keys {
+			if i > 0 {
+				buf.WriteByte(',')
+			}
+			if indent != "" {
+				buf.WriteByte('\n')
+				buf.WriteString(strings.Repeat(indent, depth+1))
+			}
+			argonautWriteJSONString(buf, k)
+			if indent != "" {
+				buf.WriteString(": ")
+			} else {
+				buf.WriteByte(':')
+			}
+			argonautWriteJSON(buf, x[k], indent, depth+1)
+		}
+		if indent != "" {
+			buf.WriteByte('\n')
+			buf.WriteString(strings.Repeat(indent, depth))
+		}
+		buf.WriteByte('}')
+	default:
+		b, err := json.Marshal(x)
+		if err != nil {
+			buf.WriteString("null")
+		} else {
+			buf.Write(b)
+		}
+	}
+}
+
 func Stringify(j any) string {
-	b, _ := json.Marshal(argonautDeepUnbox(j))
-	return string(b)
+	var buf bytes.Buffer
+	argonautWriteJSON(&buf, argonautDeepUnbox(j), "", 0)
+	return buf.String()
 }
 
 func StringifyWithIndent(i int, j any) string {
@@ -129,15 +276,10 @@ func StringifyWithIndent(i int, j any) string {
 		if i > 10 {
 			i = 10
 		}
-		for k := 0; k < i; k++ {
-			spaces += " "
-		}
+		spaces = strings.Repeat(" ", i)
 	}
 	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetIndent("", spaces)
-	enc.SetEscapeHTML(false)
-	enc.Encode(argonautDeepUnbox(j))
+	argonautWriteJSON(&buf, argonautDeepUnbox(j), spaces, 0)
 	return buf.String()
 }
 
