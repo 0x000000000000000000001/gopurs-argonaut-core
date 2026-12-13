@@ -1,13 +1,14 @@
-
+// Package core implements Argonaut JSON FFI against the gopurs_runtime compact DOM and JSONObject ABI.
+package core
 
 import (
 	"bytes"
 	"encoding/json"
+	"gopurs/output/gopurs_runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
-	"gopurs/output/gopurs_runtime"
 )
 
 func argonautDeepUnbox(v interface{}) interface{} {
@@ -426,7 +427,6 @@ func isString(v any) bool {
 	_, ok := argonautDeepUnbox(v).(string)
 	return ok
 }
-
 
 func CaseJsonImpl(onNull, onBool, onNum, onStr, onArr, onObj, j gopurs_runtime.Value) gopurs_runtime.Value {
 	switch j.Type {

@@ -1,4 +1,4 @@
-package Test_Main
+package maintest
 
 var ThisIsNull any = nil
 var ThisIsBoolean any = true
